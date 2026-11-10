@@ -1,0 +1,12 @@
+.env
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+data/
+.idea/
+*.gz
+node_modules/
+dist/
+*.md

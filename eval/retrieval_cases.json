@@ -1,0 +1,8 @@
+[
+  {
+    "id": "algernon-to-film",
+    "liked": [{"title": "Flowers for Algernon", "medium": "book"}],
+    "target_medium": "screen",
+    "expected": [{"title": "Eternal Sunshine of the Spotless Mind", "medium": "screen"}]
+  }
+]

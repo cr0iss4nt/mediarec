@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "note": "Seed list written by hand; replace or curate after sampling real source tags.",
+  "themes": [
+    "identity", "memory", "loss and grief", "love and romance", "friendship", "family",
+    "coming of age", "war", "survival", "revenge", "justice and crime", "corruption and power",
+    "freedom and oppression", "rebellion", "class and inequality", "faith and religion",
+    "morality and ethics", "mortality", "madness and mental health", "isolation and loneliness",
+    "technology and society", "artificial intelligence", "space exploration", "time and fate",
+    "nature and environment", "exploration and travel", "mystery and investigation",
+    "supernatural and myth", "magic and fantasy worlds", "dystopia", "politics and ideology",
+    "ambition and success", "betrayal", "redemption", "addiction", "art and creativity",
+    "sports and competition", "school and youth", "work and daily life", "history and tradition"
+  ],
+  "moods": [
+    "melancholic", "hopeful", "dark", "tense", "suspenseful", "romantic", "warm", "humorous",
+    "satirical", "whimsical", "epic", "intimate", "eerie", "disturbing", "contemplative",
+    "adventurous", "nostalgic", "bittersweet", "gritty", "uplifting"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "min_cases_retrieval": 30,
+  "min_cases_extraction": 30,
+  "profile_min_gain_hit_at_10": 0.05,
+  "strategy_min_gain_hit_at_10": 0.03,
+  "extraction_local_min_field_accuracy": 0.85,
+  "faithfulness_max_ids_outside_candidates": 0,
+  "faithfulness_max_invalid_before_validation_rate": 0.1,
+  "latency_p95_total_s_max": 30,
+  "baseline_min_pipeline_win_rate": 0.6
+}

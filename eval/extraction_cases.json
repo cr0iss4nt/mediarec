@@ -1,0 +1,260 @@
+[
+  {
+    "id": "e01",
+    "message": "I read Flowers for Algernon, recommend movies",
+    "liked": [
+      "Flowers for Algernon"
+    ],
+    "disliked": [],
+    "target_media": [
+      "screen"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "Flowers for Algernon": "book"
+    }
+  },
+  {
+    "id": "e02",
+    "message": "I loved Dune and Foundation, what games would I like?",
+    "liked": [
+      "Dune",
+      "Foundation"
+    ],
+    "disliked": [],
+    "target_media": [
+      "game"
+    ],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e03",
+    "message": "I hated Twilight but loved Dracula. Suggest anime.",
+    "liked": [
+      "Dracula"
+    ],
+    "disliked": [
+      "Twilight"
+    ],
+    "target_media": [
+      "anime"
+    ],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e04",
+    "message": "recommend me something like Spirited Away",
+    "liked": [
+      "Spirited Away"
+    ],
+    "disliked": [],
+    "target_media": [],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e05",
+    "message": "Watched Inception and Interstellar, give me books and games",
+    "liked": [
+      "Inception",
+      "Interstellar"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book",
+      "game"
+    ],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e06",
+    "message": "Я прочитал «Цветы для Элджернона», посоветуй фильмы",
+    "liked": [
+      "Цветы для Элджернона"
+    ],
+    "disliked": [],
+    "target_media": [
+      "screen"
+    ],
+    "language": "ru",
+    "medium_hints": {
+      "Цветы для Элджернона": "book"
+    }
+  },
+  {
+    "id": "e07",
+    "message": "Люблю «Ведьмак» и «Дюна», но терпеть не могу «Сумерки». Что почитать?",
+    "liked": [
+      "Ведьмак",
+      "Дюна"
+    ],
+    "disliked": [
+      "Сумерки"
+    ],
+    "target_media": [
+      "book"
+    ],
+    "language": "ru",
+    "medium_hints": {}
+  },
+  {
+    "id": "e08",
+    "message": "I played The Witcher 3 and want similar books",
+    "liked": [
+      "The Witcher 3"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "The Witcher 3": "game"
+    }
+  },
+  {
+    "id": "e09",
+    "message": "Not a fan of Game of Thrones, but I enjoyed The Expanse novels. Any TV shows?",
+    "liked": [
+      "The Expanse"
+    ],
+    "disliked": [
+      "Game of Thrones"
+    ],
+    "target_media": [
+      "screen"
+    ],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e10",
+    "message": "What should I listen to after reading Neuromancer?",
+    "liked": [
+      "Neuromancer"
+    ],
+    "disliked": [],
+    "target_media": [
+      "music"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "Neuromancer": "book"
+    }
+  },
+  {
+    "id": "e11",
+    "message": "Hi there, how are you?",
+    "liked": [],
+    "disliked": [],
+    "target_media": [],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e12",
+    "message": "I listened to Kind of Blue and Abbey Road. Recommend manga.",
+    "liked": [
+      "Kind of Blue",
+      "Abbey Road"
+    ],
+    "disliked": [],
+    "target_media": [
+      "manga"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "Kind of Blue": "music",
+      "Abbey Road": "music"
+    }
+  },
+  {
+    "id": "e13",
+    "message": "Смотрел «Начало», хочу похожие книги",
+    "liked": [
+      "Начало"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book"
+    ],
+    "language": "ru",
+    "medium_hints": {
+      "Начало": "screen"
+    }
+  },
+  {
+    "id": "e14",
+    "message": "Loved the Berserk manga, recommend anime and games",
+    "liked": [
+      "Berserk"
+    ],
+    "disliked": [],
+    "target_media": [
+      "anime",
+      "game"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "Berserk": "manga"
+    }
+  },
+  {
+    "id": "e15",
+    "message": "Мне понравилась «Атака титанов», посоветуй игры",
+    "liked": [
+      "Атака титанов"
+    ],
+    "disliked": [],
+    "target_media": [
+      "game"
+    ],
+    "language": "ru",
+    "medium_hints": {
+      "Атака титанов": "anime"
+    },
+    "english_titles": {
+      "Атака титанов": "Attack on Titan"
+    }
+  },
+  {
+    "id": "e16",
+    "message": "Прочитал «Дюну» Фрэнка Герберта, что посмотреть?",
+    "liked": [
+      "Дюна"
+    ],
+    "disliked": [],
+    "target_media": [
+      "screen"
+    ],
+    "language": "ru",
+    "medium_hints": {
+      "Дюна": "book"
+    },
+    "english_titles": {
+      "Дюна": "Dune"
+    }
+  },
+  {
+    "id": "e17",
+    "message": "Люблю альбом «Тёмная сторона луны» Pink Floyd, не люблю «Властелин колец»",
+    "liked": [
+      "Тёмная сторона луны"
+    ],
+    "disliked": [
+      "Властелин колец"
+    ],
+    "target_media": [],
+    "language": "ru",
+    "medium_hints": {
+      "Тёмная сторона луны": "music"
+    },
+    "english_titles": {
+      "Тёмная сторона луны": "The Dark Side of the Moon",
+      "Властелин колец": "The Lord of the Rings"
+    }
+  }
+]
