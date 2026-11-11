@@ -93,6 +93,7 @@ async def run_recommend(
     history: list[dict[str, str]],
     trace_id: str,
     is_disconnected: Callable[[], Awaitable[bool]] | None = None,
+    clarification_round: int = 0,
 ) -> AsyncIterator[Event]:
     s = deps.settings
     log: dict[str, Any] = {
@@ -180,22 +181,36 @@ async def run_recommend(
                     if res.status == "resolved":
                         (liked_ids if kind == "liked" else disliked_ids).append(res.item_id)
                     elif res.status == "ambiguous" and kind == "liked":
-                        ambiguous.append(
-                            {
-                                "title": m.title,
-                                "candidates": [
-                                    {
-                                        "id": c.item_id,
-                                        "title": c.title,
-                                        "medium": c.medium,
-                                        "item_type": c.item_type,
-                                        "year": c.year,
-                                        "creators": c.creators[:3],
-                                    }
-                                    for c in res.candidates
-                                ],
-                            }
-                        )
+                        if clarification_round >= s.max_clarification_rounds:
+                            closest = res.candidates[0]
+                            liked_ids.append(closest.item_id)
+                            resolved_log[kind][-1].update(
+                                status="closest_match", selected_id=closest.item_id
+                            )
+                            logger.info(
+                                "clarification limit reached; using closest match for %r: %r "
+                                "(score=%.3f)",
+                                m.title,
+                                closest.title,
+                                closest.score,
+                            )
+                        else:
+                            ambiguous.append(
+                                {
+                                    "title": m.title,
+                                    "candidates": [
+                                        {
+                                            "id": c.item_id,
+                                            "title": c.title,
+                                            "medium": c.medium,
+                                            "item_type": c.item_type,
+                                            "year": c.year,
+                                            "creators": c.creators[:3],
+                                        }
+                                        for c in res.candidates
+                                    ],
+                                }
+                            )
                     elif res.status == "not_found" and kind == "liked" and deps.lookup:
                         missing.append(m)
                     else:
@@ -210,13 +225,12 @@ async def run_recommend(
                         )
             lap("resolving", t)
             log["resolved"] = resolved_log
-            if ambiguous:
+            if ambiguous and clarification_round < s.max_clarification_rounds:
                 logger.info("asking for clarification on %s", [a["title"] for a in ambiguous])
                 terminal = "clarification"
                 log["output"] = {"clarification": ambiguous}
                 yield "clarification", {"mentions": ambiguous, "trace_id": trace_id}
                 return
-
             liked_ids = list(dict.fromkeys(liked_ids))
             disliked_ids = [i for i in dict.fromkeys(disliked_ids) if i not in liked_ids]
             items = await load_items(session, liked_ids + disliked_ids)

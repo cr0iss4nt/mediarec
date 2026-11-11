@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     results_per_medium: int = 5
     max_message_chars: int = 2000
     max_history_messages: int = 4
+    max_clarification_rounds: int = 3
     max_items_per_list: int = 8
     lookup_min_ratio: float = 0.85
     resolve_min_sim: float = 0.35

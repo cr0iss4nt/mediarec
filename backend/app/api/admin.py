@@ -148,7 +148,9 @@ async def debug_recommend(
     history = [h.model_dump() for h in body.history[-deps.settings.max_history_messages :]]
     events = [
         {"event": name, "data": data}
-        async for name, data in run_recommend(deps, body.message, history, trace_id)
+        async for name, data in run_recommend(
+            deps, body.message, history, trace_id, clarification_round=body.clarification_round
+        )
     ]
     log = await session.get(QueryLog, trace_id)
     return {

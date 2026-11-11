@@ -26,6 +26,11 @@ import type {
 
 interface Turn {
   id: number;
+  chainId: number;
+  baseUser: string;
+  clarificationNotes: string[];
+  clarificationRound: number;
+  clarificationContinued?: boolean;
   user: string;
   lines: string[];
   running: boolean;
@@ -50,6 +55,7 @@ export default function App() {
   const [input, setInput] = useState("");
   const [attributions, setAttributions] = useState<{ source: string; text: string }[]>([]);
   const abort = useRef<AbortController | null>(null);
+  const continuedClarificationIds = useRef(new Set<number>());
   const nextId = useRef(1);
   const bottom = useRef<HTMLDivElement>(null);
   const running = turns.some((t) => t.running);
@@ -66,22 +72,52 @@ export default function App() {
   }, []);
 
   const send = useCallback(
-    async (message: string) => {
+    async (
+      message: string,
+      continuation?: {
+        chainId: number;
+        baseUser: string;
+        clarificationNotes: string[];
+        clarificationRound: number;
+      },
+    ) => {
       const text = message.trim();
       if (!text || running) return;
-      const history: HistoryMessage[] = turns.slice(-2).flatMap((t) => {
-        const reply = summary(t);
-        const out: HistoryMessage[] = [{ role: "user", content: t.user }];
-        if (reply) out.push({ role: "assistant", content: reply });
-        return out;
-      });
+      const latestByChain = new Map<number, Turn>();
+      for (const turn of turns) latestByChain.set(turn.chainId, turn);
+      const history: HistoryMessage[] = [...latestByChain.values()]
+        .filter((t) => t.chainId !== continuation?.chainId)
+        .slice(-2)
+        .flatMap((t) => {
+          const reply = summary(t);
+          const out: HistoryMessage[] = [{ role: "user", content: t.user }];
+          if (reply) out.push({ role: "assistant", content: reply });
+          return out;
+        });
       const id = nextId.current++;
-      setTurns((all) => [...all, { id, user: text, lines: [], running: true }]);
+      setTurns((all) => [
+        ...all,
+        {
+          id,
+          chainId: continuation?.chainId ?? id,
+          baseUser: continuation?.baseUser ?? text,
+          clarificationNotes: continuation?.clarificationNotes ?? [],
+          clarificationRound: continuation?.clarificationRound ?? 0,
+          user: text,
+          lines: [],
+          running: true,
+        },
+      ]);
       setInput("");
       const controller = new AbortController();
       abort.current = controller;
       try {
-        for await (const ev of streamRecommend(text, history, controller.signal)) {
+        for await (const ev of streamRecommend(
+          text,
+          history,
+          controller.signal,
+          continuation?.clarificationRound ?? 0,
+        )) {
           if (ev.event === "status") {
             const line = statusText(lang, ev.data);
             update(id, (t) => ({ ...t, lines: [...t.lines, line] }));
@@ -107,13 +143,23 @@ export default function App() {
   );
 
   const pick = (turn: Turn) => (title: string, c: ClarificationCandidate) => {
+    if (continuedClarificationIds.current.has(turn.id)) return;
+    continuedClarificationIds.current.add(turn.id);
+    update(turn.id, (t) => ({ ...t, clarificationContinued: true }));
     const medium = mediumName(lang, c.medium);
     const year = c.year ? `, ${c.year}` : "";
     const note =
       lang === "ru"
         ? `(под «${title}» я имею в виду: ${c.title}${year}, ${medium})`
         : `(by "${title}" I mean: ${c.title}${year}, ${medium})`;
-    void send(`${turn.user}\n${note}`);
+    const clarificationNotes = [...turn.clarificationNotes, note];
+    const message = [turn.baseUser, ...clarificationNotes].join("\n");
+    void send(message, {
+      chainId: turn.chainId,
+      baseUser: turn.baseUser,
+      clarificationNotes,
+      clarificationRound: turn.clarificationRound + 1,
+    });
   };
 
   return (
@@ -142,7 +188,7 @@ export default function App() {
             <Paper variant="outlined" sx={{ p: 1.5 }}>
               <Stack spacing={1.5}>
                 <StatusLog lines={turn.lines} running={turn.running} lang={lang} />
-                {turn.clarification && (
+                {turn.clarification && !turn.clarificationContinued && (
                   <Clarification data={turn.clarification} lang={lang} onPick={pick(turn)} />
                 )}
                 {turn.result && <ResultView result={turn.result} lang={lang} />}

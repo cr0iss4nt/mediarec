@@ -14,11 +14,12 @@ export async function* streamRecommend(
   message: string,
   history: HistoryMessage[],
   signal: AbortSignal,
+  clarificationRound = 0,
 ): AsyncGenerator<ServerEvent> {
   const res = await fetch(`${BASE}/api/recommend`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ message, history }),
+    body: JSON.stringify({ message, history, clarification_round: clarificationRound }),
     signal,
   });
   if (!res.ok || !res.body) throw new HttpError(res.status);

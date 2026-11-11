@@ -27,6 +27,7 @@ class HistoryMessage(BaseModel):
 class RecommendRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     history: list[HistoryMessage] = []
+    clarification_round: int = Field(default=0, ge=0, le=100)
 
 
 def get_deps(request: Request) -> Deps:
@@ -98,7 +99,14 @@ async def recommend(
         raise HTTPException(422, "message too long")
     history = [h.model_dump() for h in body.history[-s.max_history_messages :]]
     trace_id = new_trace_id()
-    events = run_recommend(deps, body.message, history, trace_id, request.is_disconnected)
+    events = run_recommend(
+        deps,
+        body.message,
+        history,
+        trace_id,
+        request.is_disconnected,
+        body.clarification_round,
+    )
 
     accept = request.headers.get("accept", "")
     if "application/json" in accept and "text/event-stream" not in accept:
