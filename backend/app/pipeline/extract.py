@@ -35,6 +35,9 @@ class Extraction(BaseModel):
     liked: list[ExtractedItem] = []
     disliked: list[ExtractedItem] = []
     target_media: list[Medium] = []
+    genres: list[str] = Field(default_factory=list)
+    tropes: list[str] = Field(default_factory=list)
+    moods: list[str] = Field(default_factory=list)
     language: Literal["en", "ru"] = "en"
 
 
@@ -60,6 +63,10 @@ SYSTEM = """Extract recommendation request details from the user's message as JS
 - title: exactly as the user wrote it. title_en: the original or best-known English title of the work whenever the title is not already in English (for example a Russian translation or a transliteration of a title). Use null only if the title is already English or you do not know the English title; never guess.
 - medium_hint: one of book, screen, anime, manga, music, game, only if the user states or clearly implies it, otherwise null. Films and TV series are screen. Artists and albums are music.
 - creator_hint and year_hint: only if the user gave them, otherwise null.
+- genres: genre preferences the user explicitly requests (for example science fiction, mystery, romance). Preserve the user's wording; do not infer from liked works.
+- tropes: story tropes the user explicitly requests (for example found family, enemies to lovers, time loop). Preserve the user's wording; do not infer from liked works.
+- moods: moods or tone the user explicitly requests (for example cozy, dark, hopeful, funny). Preserve the user's wording; do not infer from liked works.
+- Extract only requested preferences, not incidental words or genres/tropes/moods inferred from titles. Use [] for any category with no explicit preference. Do not invent a work title when the user asks by genre/trope/mood alone.
 - target_media: only the media the user explicitly asks to be recommended in, taken from the current message alone: books/novels -> book, movies/films/TV series -> screen, anime -> anime, manga -> manga, music/albums/bands -> music, games -> game. Do not infer it from the liked works or from earlier messages, never add media the user did not ask for, and use [] when the user names no medium.
 - language: ru if the user writes in Russian, otherwise en.
 Never add works the user did not mention.
@@ -71,7 +78,10 @@ Example message: "I enjoyed Hades, which books do you recommend?"
 Example output: {"liked":[{"title":"Hades","title_en":null,"medium_hint":"game","creator_hint":null,"year_hint":null}],"disliked":[],"target_media":["book"],"language":"en"}
 
 Example message: "Мне понравилась «Атака титанов», посоветуй игры"
-Example output: {"liked":[{"title":"Атака титанов","title_en":"Attack on Titan","medium_hint":"anime","creator_hint":null,"year_hint":null}],"disliked":[],"target_media":["game"],"language":"ru"}"""
+Example output: {"liked":[{"title":"Атака титанов","title_en":"Attack on Titan","medium_hint":"anime","creator_hint":null,"year_hint":null}],"disliked":[],"target_media":["game"],"language":"ru"}
+
+Example message: "Recommend cozy fantasy books with found family"
+Example output: {"liked":[],"disliked":[],"genres":["fantasy"],"tropes":["found family"],"moods":["cozy"],"target_media":["book"],"language":"en"}"""
 
 
 def build_user_prompt(message: str, history: list[dict[str, str]]) -> str:
@@ -89,6 +99,9 @@ def finalize(ex: Extraction, settings: Settings, message: str | None = None) -> 
     ex.liked = ex.liked[:cap]
     ex.disliked = ex.disliked[:cap]
     ex.target_media = list(dict.fromkeys(ex.target_media))
+    for field in ("genres", "tropes", "moods"):
+        values = getattr(ex, field)
+        setattr(ex, field, list(dict.fromkeys(v.strip() for v in values if v.strip()))[:8])
     if message is not None:
         try:
             ex.target_media = ground_targets(

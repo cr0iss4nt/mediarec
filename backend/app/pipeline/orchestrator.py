@@ -144,7 +144,8 @@ async def run_recommend(
         log["token_usage"]["extraction"] = meta
         if meta["escalated"]:
             yield step("parsing", "parsing.escalated")
-        if not extraction.liked:
+        has_preferences = any((extraction.genres, extraction.tropes, extraction.moods))
+        if not extraction.liked and not has_preferences:
             logger.warning(
                 "extraction found no liked items in message=%r (parsed=%s)",
                 truncate(message, 200),
@@ -154,7 +155,10 @@ async def run_recommend(
             yield "error", {"code": "no_items", "trace_id": trace_id}
             return
 
-        yield step("resolving", "resolving.titles", count=len(extraction.liked))
+        if extraction.liked or extraction.disliked:
+            yield step("resolving", "resolving.titles", count=len(extraction.liked))
+        else:
+            yield step("resolving", "resolving.preferences")
         t = time.perf_counter()
         unresolved: list[dict[str, Any]] = []
         liked_ids: list[int] = []
@@ -287,7 +291,7 @@ async def run_recommend(
                 {"title": f.title, "source": f.source, "medium": f.medium} for f in found_list
             ]
 
-        if not liked_ids and not found_list:
+        if not liked_ids and not found_list and not has_preferences:
             logger.warning(
                 "nothing to recommend from: no liked item is usable (unresolved=%s)", unresolved
             )
@@ -301,6 +305,22 @@ async def run_recommend(
             m.value for m in Medium
         ]
         positives: list[int | list[float]] = [*liked_ids, *[f.vector for f in found_list]]
+        preferences = {
+            "genres": extraction.genres,
+            "tropes": extraction.tropes,
+            "moods": extraction.moods,
+        }
+        if has_preferences:
+            preference_text = "\n".join(
+                f"{label}: {', '.join(values)}"
+                for label, values in (
+                    ("Genres", extraction.genres),
+                    ("Tropes", extraction.tropes),
+                    ("Moods", extraction.moods),
+                )
+                if values
+            )
+            positives.append((await deps.local.embed([preference_text]))[0])
         liked_items = [items[i] for i in liked_ids] + [
             transient_item(f, n) for n, f in enumerate(found_list)
         ]
@@ -366,6 +386,7 @@ async def run_recommend(
                 {m: [cand_items[i] for i in ids] for m, ids in per_medium.items()},
                 language,
                 s.results_per_medium,
+                preferences,
             )
             try:
                 raw, info = await deps.remote.chat_json(system, user)

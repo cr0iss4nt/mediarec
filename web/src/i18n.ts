@@ -51,6 +51,10 @@ const STATUS: Record<string, Record<Lang, Formatter>> = {
     en: () => "Matching titles with the catalog",
     ru: () => "Сопоставляю названия с каталогом",
   },
+  "resolving.preferences": {
+    en: () => "Applying your preferences",
+    ru: () => "Применяю ваши предпочтения",
+  },
   "lookup.searching": {
     en: (_, p) => `Searching ${sourceName(p?.source)} for "${p?.title}"`,
     ru: (_, p) => `Ищу «${p?.title}» в ${sourceName(p?.source)}`,
@@ -94,8 +98,8 @@ export function statusText(lang: Lang, ev: StatusEvent): string {
 
 const ERRORS: Record<string, Record<Lang, string>> = {
   no_items: {
-    en: "I could not find any works in your message. Name something you read, watched, played or listened to.",
-    ru: "Я не нашёл в сообщении ни одного произведения. Назовите, что вы читали, смотрели, играли или слушали.",
+    en: "I could not identify a work or recommendation preferences in your message. Name a work you liked, or ask for something by genre, trope or mood.",
+    ru: "Не удалось распознать в сообщении произведение или пожелания для рекомендации. Назовите произведение, которое вам понравилось, или укажите жанр, сюжетный троп или настроение.",
   },
   extraction_failed: {
     en: "I could not understand the request. Please try again.",
