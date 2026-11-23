@@ -256,5 +256,66 @@
       "Тёмная сторона луны": "The Dark Side of the Moon",
       "Властелин колец": "The Lord of the Rings"
     }
+  },
+  {
+    "id": "e18",
+    "message": "I liked Hades and Celeste, which books do you recommend?",
+    "liked": [
+      "Hades",
+      "Celeste"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "Hades": "game",
+      "Celeste": "game"
+    }
+  },
+  {
+    "id": "e19",
+    "message": "I liked Game of Thrones, recommend books",
+    "liked": [
+      "Game of Thrones"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book"
+    ],
+    "language": "en",
+    "medium_hints": {}
+  },
+  {
+    "id": "e20",
+    "message": "Мне понравился Hollow Knight, посоветуй книги и аниме",
+    "liked": [
+      "Hollow Knight"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book",
+      "anime"
+    ],
+    "language": "ru",
+    "medium_hints": {
+      "Hollow Knight": "game"
+    }
+  },
+  {
+    "id": "e21",
+    "message": "I read Dune, recommend more books",
+    "liked": [
+      "Dune"
+    ],
+    "disliked": [],
+    "target_media": [
+      "book"
+    ],
+    "language": "en",
+    "medium_hints": {
+      "Dune": "book"
+    }
   }
 ]

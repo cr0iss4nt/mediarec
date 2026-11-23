@@ -9,6 +9,7 @@ from app.enums import Medium
 from app.llm.ollama import LLMOutputError, OllamaClient
 from app.llm.openrouter import OpenRouterClient, OpenRouterUnavailable
 from app.logging_config import truncate
+from app.pipeline.media_words import ground_targets
 
 log = logging.getLogger("pipeline.extract")
 
@@ -59,12 +60,15 @@ SYSTEM = """Extract recommendation request details from the user's message as JS
 - title: exactly as the user wrote it. title_en: the original or best-known English title of the work whenever the title is not already in English (for example a Russian translation or a transliteration of a title). Use null only if the title is already English or you do not know the English title; never guess.
 - medium_hint: one of book, screen, anime, manga, music, game, only if the user states or clearly implies it, otherwise null. Films and TV series are screen. Artists and albums are music.
 - creator_hint and year_hint: only if the user gave them, otherwise null.
-- target_media: the media the user wants recommendations in, using the same values; empty if not stated.
+- target_media: only the media the user explicitly asks to be recommended in, taken from the current message alone: books/novels -> book, movies/films/TV series -> screen, anime -> anime, manga -> manga, music/albums/bands -> music, games -> game. Do not infer it from the liked works or from earlier messages, never add media the user did not ask for, and use [] when the user names no medium.
 - language: ru if the user writes in Russian, otherwise en.
 Never add works the user did not mention.
 
 Example message: "I read Flowers for Algernon and hated Twilight, recommend movies"
 Example output: {"liked":[{"title":"Flowers for Algernon","title_en":null,"medium_hint":"book","creator_hint":null,"year_hint":null}],"disliked":[{"title":"Twilight","title_en":null,"medium_hint":null,"creator_hint":null,"year_hint":null}],"target_media":["screen"],"language":"en"}
+
+Example message: "I enjoyed Hades, which books do you recommend?"
+Example output: {"liked":[{"title":"Hades","title_en":null,"medium_hint":"game","creator_hint":null,"year_hint":null}],"disliked":[],"target_media":["book"],"language":"en"}
 
 Example message: "Мне понравилась «Атака титанов», посоветуй игры"
 Example output: {"liked":[{"title":"Атака титанов","title_en":"Attack on Titan","medium_hint":"anime","creator_hint":null,"year_hint":null}],"disliked":[],"target_media":["game"],"language":"ru"}"""
@@ -74,14 +78,38 @@ def build_user_prompt(message: str, history: list[dict[str, str]]) -> str:
     if not history:
         return message
     prior = "\n".join(f"{h['role']}: {h['content']}" for h in history)
-    return f"Previous messages:\n{prior}\n\nCurrent message: {message}"
+    return (
+        f"Previous messages:\n{prior}\n\n"
+        f"Current message (take target_media from this message only): {message}"
+    )
 
 
-def finalize(ex: Extraction, settings: Settings) -> Extraction:
+def finalize(ex: Extraction, settings: Settings, message: str | None = None) -> Extraction:
     cap = settings.max_items_per_list
     ex.liked = ex.liked[:cap]
     ex.disliked = ex.disliked[:cap]
     ex.target_media = list(dict.fromkeys(ex.target_media))
+    if message is not None:
+        try:
+            ex.target_media = ground_targets(
+                message,
+                [t for i in (*ex.liked, *ex.disliked) for t in (i.title, i.title_en) if t],
+                ex.target_media,
+                {i.medium_hint for i in ex.liked if i.medium_hint},
+            )
+        except Exception:
+            log.exception("target media check failed, keeping the model's target_media")
+    return ex
+
+
+def _finish(raw: Any, settings: Settings, message: str, meta: dict[str, Any]) -> Extraction:
+    parsed = Extraction.model_validate(raw)
+    before = [m.value for m in parsed.target_media]
+    ex = finalize(parsed, settings, message)
+    after = [m.value for m in ex.target_media]
+    if before != after:
+        meta["target_guard"] = {"model": before, "final": after}
+        log.info("target media corrected from the message text: %s -> %s", before, after)
     return ex
 
 
@@ -96,7 +124,7 @@ async def extract(
     meta: dict[str, Any] = {"escalated": False}
     try:
         raw = await local.chat_json(SYSTEM, user, EXTRACTION_SCHEMA)
-        return finalize(Extraction.model_validate(raw), settings), meta
+        return _finish(raw, settings, message, meta), meta
     except Exception as exc:
         meta["local_error"] = f"{type(exc).__name__}: {truncate(str(exc), 300)}"
         extra = ""
@@ -116,7 +144,7 @@ async def extract(
         raise
     meta["remote"] = info
     try:
-        return finalize(Extraction.model_validate(raw), settings), meta
+        return _finish(raw, settings, message, meta), meta
     except ValidationError as exc:
         log.error(
             "OpenRouter extraction output failed validation: %s raw=%s",

@@ -7,6 +7,8 @@ x-backend: &backend
     OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL}
   extra_hosts:
     - "host.docker.internal:host-gateway"
+  volumes:
+    - ./eval:/app/eval
 
 services:
   postgres:
