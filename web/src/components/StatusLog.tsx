@@ -1,19 +1,20 @@
 import { Box, CircularProgress, Collapse, Link, Stack, Typography } from "@mui/material";
 import { useState } from "react";
-import { ui } from "../i18n";
-import type { Lang } from "../types";
+import { statusText, ui } from "../i18n";
+import type { Lang, StatusEvent } from "../types";
 
 interface Props {
-  lines: string[];
+  events: StatusEvent[];
   running: boolean;
   lang: Lang;
 }
 
-export default function StatusLog({ lines, running, lang }: Props) {
+export default function StatusLog({ events, running, lang }: Props) {
   const [open, setOpen] = useState(false);
+  const lines = events.map((e) => statusText(lang, e));
   if (running) {
     return (
-      <Stack spacing={0.5}>
+      <Stack spacing={0.5} role="status" aria-live="polite">
         {lines.map((line, i) => (
           <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "center" }}>
             {i === lines.length - 1 ? (
@@ -32,7 +33,7 @@ export default function StatusLog({ lines, running, lang }: Props) {
   if (!lines.length) return null;
   return (
     <Box>
-      <Link component="button" variant="caption" onClick={() => setOpen(!open)}>
+      <Link component="button" variant="caption" onClick={() => setOpen(!open)} aria-expanded={open}>
         {ui(lang, "steps")} ({lines.length})
       </Link>
       <Collapse in={open}>

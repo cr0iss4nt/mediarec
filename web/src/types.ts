@@ -69,3 +69,34 @@ export interface HistoryMessage {
   role: "user" | "assistant";
   content: string;
 }
+
+export type ThemeMode = "system" | "light" | "dark";
+
+export interface Turn {
+  id: string;
+  chainId: string;
+  baseUser: string;
+  clarificationNotes: string[];
+  clarificationRound: number;
+  clarificationContinued?: boolean;
+  user: string;
+  events: StatusEvent[];
+  running: boolean;
+  result?: ResultPayload;
+  clarification?: ClarificationPayload;
+  error?: string;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  updatedAt: number;
+  turns: Turn[];
+}
+
+export interface Continuation {
+  chainId: string;
+  baseUser: string;
+  clarificationNotes: string[];
+  clarificationRound: number;
+}

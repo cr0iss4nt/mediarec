@@ -135,9 +135,27 @@ const UI = {
     reasonLookupLimit: "lookup limit reached",
     reasonAmbiguous: "ambiguous",
     empty: "No recommendations found.",
+    newChat: "New chat",
+    history: "History",
+    noHistory: "Your chats will appear here.",
+    deleteChat: "Delete chat",
+    clearHistory: "Clear history",
+    clearConfirm: "Delete all chats? This cannot be undone.",
+    language: "Language",
+    theme: "Theme",
+    themeSystem: "Auto",
+    themeLight: "Light",
+    themeDark: "Dark",
+    menu: "Menu",
+    emptyTitle: "What did you enjoy lately?",
+    emptyText:
+      "Name books, films, series, anime, manga, games or music you liked, and I will suggest similar works in other media.",
+    emptyTry: "Try one of these",
+    retry: "Try again",
+    stopped: "The request was stopped.",
   },
   ru: {
-    title: "Рекомендации между видами искусства",
+    title: "Рекомендации по художественным произведениям",
     placeholder: "например: я прочитал «Цветы для Элджернона», посоветуй фильмы",
     send: "Отправить",
     stop: "Стоп",
@@ -151,6 +169,24 @@ const UI = {
     reasonLookupLimit: "достигнут лимит поиска",
     reasonAmbiguous: "неоднозначно",
     empty: "Рекомендаций не найдено.",
+    newChat: "Новый чат",
+    history: "История",
+    noHistory: "Здесь появятся ваши чаты.",
+    deleteChat: "Удалить чат",
+    clearHistory: "Очистить историю",
+    clearConfirm: "Удалить все чаты? Это нельзя отменить.",
+    language: "Язык",
+    theme: "Тема",
+    themeSystem: "Авто",
+    themeLight: "Светлая",
+    themeDark: "Тёмная",
+    menu: "Меню",
+    emptyTitle: "Что вам понравилось в последнее время?",
+    emptyText:
+      "Назовите книги, фильмы, сериалы, аниме, мангу, игры или музыку, которые вам понравились, и я предложу похожее в других видах искусства.",
+    emptyTry: "Попробуйте один из примеров",
+    retry: "Повторить",
+    stopped: "Запрос остановлен.",
   },
 } as const;
 
@@ -171,3 +207,18 @@ export const defaultLang = (): Lang =>
   typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("ru")
     ? "ru"
     : "en";
+
+export const EXAMPLES: Record<Lang, string[]> = {
+  en: [
+    "I read Flowers for Algernon, recommend movies",
+    "I loved Cowboy Bebop, what games and music are similar?",
+    "I liked Dark Souls but not Skyrim, recommend books and anime",
+    "My favorite book is The Master and Margarita, recommend series",
+  ],
+  ru: [
+    "Я прочитал «Цветы для Элджернона», посоветуй фильмы",
+    "Мне понравился Cowboy Bebop, что похожее есть в играх и музыке?",
+    "Мне понравился Dark Souls, а Skyrim нет, посоветуй книги и аниме",
+    "Моя любимая книга — «Мастер и Маргарита», посоветуй сериалы",
+  ],
+};
