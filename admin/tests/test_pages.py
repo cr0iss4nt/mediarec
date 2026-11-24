@@ -228,8 +228,9 @@ def test_jobs_page_renders_and_queues(fake):
     assert not at.exception
     assert [m.value for m in at.metric] == ["4", "2", "1"]
     assert "boom" in texts(at.code)
-    at.text_area(key="job_params").set_value('{"kind": "game", "limit": 10}')
-    at.selectbox(key="job_source").select("wikidata")
+    at.selectbox(key="job_source").select("wikidata").run()
+    at.selectbox(key="job_wikidata_type").select("game")
+    at.number_input(key="job_wd_limit").set_value(10)
     [b for b in at.button if b.label == "Queue job"][0].click().run()
     assert not at.exception and "Queued job 8" in texts(at.success)
     method, path, _, body = [c for c in fake.calls if c[0] == "POST"][-1]
@@ -241,14 +242,35 @@ def test_jobs_page_renders_and_queues(fake):
     }
 
 
-def test_jobs_page_rejects_bad_params_and_cancels(fake):
+def test_jobs_page_queues_pending_reindex_and_cancels(fake):
     at = run("jobs.py")
-    at.text_area(key="job_params").set_value("{oops")
+    at.selectbox(key="job_kind_local").select("reindex").run()
+    assert at.radio(key="job_reindex_action").value == "Pending items"
     [b for b in at.button if b.label == "Queue job"][0].click().run()
-    assert "valid JSON" in texts(at.error)
-    assert not [c for c in fake.calls if c[0] == "POST"]
+    assert not at.exception and "Queued job 8" in texts(at.success)
+    post = [c for c in fake.calls if c[0] == "POST"][-1]
+    assert post[1] == "/admin/jobs"
+    assert json.loads(post[3]) == {"source": "local", "kind": "reindex", "params": {}}
     at.button(key="cancel_btn").click().run()
-    assert [c[1] for c in fake.calls if c[0] == "POST"] == ["/admin/jobs/7/cancel"]
+    assert [c[1] for c in fake.calls if c[0] == "POST"] == [
+        "/admin/jobs",
+        "/admin/jobs/7/cancel",
+    ]
+
+
+def test_jobs_page_manual_refresh_updates_stats_and_queue(fake):
+    at = run("jobs.py")
+    assert not at.exception
+    assert at.toggle(key="auto_refresh").value is False
+    assert at.button(key="refresh_jobs").label == "Refresh now"
+    stats_before = sum(c[1] == "/admin/stats" for c in fake.calls)
+    jobs_before = sum(c[1] == "/admin/jobs" and c[0] == "GET" for c in fake.calls)
+
+    at.button(key="refresh_jobs").click().run()
+
+    assert not at.exception
+    assert sum(c[1] == "/admin/stats" for c in fake.calls) > stats_before
+    assert sum(c[1] == "/admin/jobs" and c[0] == "GET" for c in fake.calls) > jobs_before
 
 
 def test_debugger_runs_query_and_lists_past(fake):

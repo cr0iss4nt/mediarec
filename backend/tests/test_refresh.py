@@ -177,5 +177,8 @@ async def test_ingest_and_refresh_queue_one_payload_sync(sm, monkeypatch):
     async with sm() as s:
         jobs = (await s.execute(select(IngestJob).order_by(IngestJob.id))).scalars().all()
     syncs = [j for j in jobs if j.kind == "reindex"]
-    assert len(syncs) == 1 and syncs[0].params == {"payload_only": True}
+    assert len(syncs) == 1 and syncs[0].params == {
+        "payload_only": True,
+        "index_pending": True,
+    }
     assert [j.status for j in jobs[:4]] == ["done", "done", "failed", "done"]

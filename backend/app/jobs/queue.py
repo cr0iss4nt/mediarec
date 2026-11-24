@@ -71,6 +71,11 @@ async def enqueue_payload_sync(session: AsyncSession) -> IngestJob | None:
         .scalars()
         .all()
     )
-    if any((j.params or {}).get("payload_only") for j in pending):
+    if any(
+        (j.params or {}).get("payload_only") and (j.params or {}).get("index_pending")
+        for j in pending
+    ):
         return None
-    return await enqueue(session, "local", "reindex", {"payload_only": True})
+    return await enqueue(
+        session, "local", "reindex", {"payload_only": True, "index_pending": True}
+    )

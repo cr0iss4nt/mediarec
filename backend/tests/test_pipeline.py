@@ -219,6 +219,22 @@ async def test_profile_reindex_and_retrieve(sm, monkeypatch):
     point = (await qd.retrieve(cfg.qdrant_collection, [ids["b1"]], with_payload=True))[0]
     assert point.payload["popularity_pct"] == 0.0
 
+    async with sm() as s:
+        pending = await s.get(Item, ids["g1"])
+        pending.status = "pending"
+        item = await s.get(Item, ids["b1"])
+        item.popularity_pct = 0.5
+        await s.commit()
+        j = await enqueue(s, "local", "reindex", {"payload_only": True, "index_pending": True})
+    await process_one(sm, cfg)
+    async with sm() as s:
+        row = await s.get(IngestJob, j.id)
+        pending = await s.get(Item, ids["g1"])
+    point = (await qd.retrieve(cfg.qdrant_collection, [ids["b1"]], with_payload=True))[0]
+    assert row.status == JobStatus.DONE and row.stats["indexed"] == 1
+    assert row.stats["payload_synced"] == 3 and pending.status == "indexed"
+    assert point.payload["popularity_pct"] == 0.5
+
 
 async def related_ids_stub(i):
     return {i}

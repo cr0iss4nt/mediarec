@@ -65,16 +65,20 @@ async def run_reindex(ctx: JobContext) -> None:
     s = ctx.settings
     force = bool(ctx.params.get("force", False))
     payload_only = bool(ctx.params.get("payload_only", False))
+    index_pending = bool(ctx.params.get("index_pending", False))
     statuses = [ItemStatus.PENDING.value, ItemStatus.INDEXED.value]
     if payload_only:
         statuses = [ItemStatus.INDEXED.value]
+        if index_pending:
+            statuses.append(ItemStatus.PENDING.value)
     elif not force:
         statuses = [ItemStatus.PENDING.value]
     sm = get_sessionmaker()
     qdrant = make_qdrant(s)
-    llm = None if payload_only else make_ollama(s)
+    llm = None if payload_only and not index_pending else make_ollama(s)
     last_id = int(ctx.cursor.get("last_id", 0))
     total = int(ctx.stats.get("indexed", 0))
+    payload_synced = int(ctx.stats.get("payload_synced", 0))
     try:
         await ensure_collection(qdrant, s)
         while True:
@@ -96,7 +100,43 @@ async def run_reindex(ctx: JobContext) -> None:
                 )
                 if not items:
                     break
-                if payload_only:
+                if payload_only and index_pending:
+                    existing = [i for i in items if i.status == ItemStatus.INDEXED.value]
+                    pending = [i for i in items if i.status == ItemStatus.PENDING.value]
+                    if existing:
+                        await qdrant.batch_update_points(
+                            s.qdrant_collection,
+                            [
+                                models.SetPayloadOperation(
+                                    set_payload=models.SetPayload(
+                                        payload=payload_of(i), points=[i.id]
+                                    )
+                                )
+                                for i in existing
+                            ],
+                        )
+                        payload_synced += len(existing)
+                    if pending:
+                        texts = [
+                            build_embed_text(
+                                i,
+                                i.profile if s.profile_enabled else None,
+                                s.embed_max_chars,
+                            )
+                            for i in pending
+                        ]
+                        vectors = await llm.embed(texts)
+                        await qdrant.upsert(
+                            s.qdrant_collection,
+                            [
+                                models.PointStruct(id=i.id, vector=v, payload=payload_of(i))
+                                for i, v in zip(pending, vectors, strict=True)
+                            ],
+                        )
+                        for item in pending:
+                            item.status = ItemStatus.INDEXED.value
+                        await session.commit()
+                elif payload_only:
                     await qdrant.batch_update_points(
                         s.qdrant_collection,
                         [
@@ -106,6 +146,7 @@ async def run_reindex(ctx: JobContext) -> None:
                             for i in items
                         ],
                     )
+                    payload_synced += len(items)
                 else:
                     use_profile = s.profile_enabled
                     texts = [
@@ -124,15 +165,25 @@ async def run_reindex(ctx: JobContext) -> None:
                         i.status = ItemStatus.INDEXED.value
                     await session.commit()
                 last_id = items[-1].id
-                total += len(items)
+                if payload_only and index_pending:
+                    total += len(pending)
+                elif not payload_only:
+                    total += len(items)
             log.info(
-                "%s batch done last_id=%d total=%d",
-                "payload" if payload_only else "index",
+                "%s batch done last_id=%d total=%d payload_synced=%d",
+                (
+                    "index and payload"
+                    if payload_only and index_pending
+                    else "payload" if payload_only else "index"
+                ),
                 last_id,
                 total,
+                payload_synced,
             )
-            await ctx.checkpoint({"last_id": last_id}, indexed=total)
-        if not payload_only:
+            await ctx.checkpoint(
+                {"last_id": last_id}, indexed=total, payload_synced=payload_synced
+            )
+        if not payload_only or index_pending:
             pruned = await prune_unindexable(qdrant, s, ctx)
             log.info("pruned %d points of items without enough text", pruned)
             await ctx.checkpoint({"last_id": last_id}, indexed=total, pruned=pruned)
