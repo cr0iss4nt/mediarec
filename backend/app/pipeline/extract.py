@@ -59,13 +59,15 @@ def inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
 EXTRACTION_SCHEMA = inline_refs(Extraction.model_json_schema())
 
 SYSTEM = """Extract recommendation request details from the user's message as JSON.
-- liked: works the user says they consumed or enjoyed. disliked: works they say they did not like.
+- Use the recent conversation as context when the current message is a follow-up that depends on it (for example, "What about movies?" after asking for manga like Tokyo Ghoul). In that case carry forward the relevant seed works and explicit preferences from the user's earlier messages so the follow-up can be answered. Treat a work the user asked for recommendations similar to as a liked seed. Prefer the most recent relevant request; do not combine unrelated older requests.
+- Do not treat works listed in an assistant recommendation summary as works the user liked or as seed works unless the user explicitly says they liked or chose them.
+- liked: works the user says they consumed or enjoyed, plus relevant seed works carried forward from the user's earlier messages as described above. disliked: works they say they did not like.
 - title: exactly as the user wrote it. title_en: the original or best-known English title of the work whenever the title is not already in English (for example a Russian translation or a transliteration of a title). Use null only if the title is already English or you do not know the English title; never guess.
 - medium_hint: one of book, screen, anime, manga, music, game, only if the user states or clearly implies it, otherwise null. Films and TV series are screen. Artists and albums are music.
 - creator_hint and year_hint: only if the user gave them, otherwise null.
-- genres: genre preferences the user explicitly requests (for example science fiction, mystery, romance). Preserve the user's wording; do not infer from liked works.
-- tropes: story tropes the user explicitly requests (for example found family, enemies to lovers, time loop). Preserve the user's wording; do not infer from liked works.
-- moods: moods or tone the user explicitly requests (for example cozy, dark, hopeful, funny). Preserve the user's wording; do not infer from liked works.
+- genres: genre preferences the user explicitly requests (for example science fiction, mystery, romance). Preserve the user's wording; do not infer from liked works. Carry forward relevant explicit preferences for dependent follow-ups.
+- tropes: story tropes the user explicitly requests (for example found family, enemies to lovers, time loop). Preserve the user's wording; do not infer from liked works. Carry forward relevant explicit preferences for dependent follow-ups.
+- moods: moods or tone the user explicitly requests (for example cozy, dark, hopeful, funny). Preserve the user's wording; do not infer from liked works. Carry forward relevant explicit preferences for dependent follow-ups.
 - Extract only requested preferences, not incidental words or genres/tropes/moods inferred from titles. Use [] for any category with no explicit preference. Do not invent a work title when the user asks by genre/trope/mood alone.
 - target_media: only the media the user explicitly asks to be recommended in, taken from the current message alone: books/novels -> book, movies/films/TV series -> screen, anime -> anime, manga -> manga, music/albums/bands -> music, games -> game. Do not infer it from the liked works or from earlier messages, never add media the user did not ask for, and use [] when the user names no medium.
 - language: ru if the user writes in Russian, otherwise en.
@@ -126,6 +128,46 @@ def _finish(raw: Any, settings: Settings, message: str, meta: dict[str, Any]) ->
     return ex
 
 
+def _has_recommendation_context(ex: Extraction) -> bool:
+    return bool(ex.liked or ex.disliked or ex.genres or ex.tropes or ex.moods)
+
+
+async def _carry_forward_seed(
+    local: OllamaClient,
+    settings: Settings,
+    message: str,
+    history: list[dict[str, str]],
+    ex: Extraction,
+    meta: dict[str, Any],
+) -> Extraction:
+    if _has_recommendation_context(ex):
+        return ex
+    previous_user = next(
+        (h["content"] for h in reversed(history) if h.get("role") == "user" and h.get("content", "").strip()),
+        None,
+    )
+    if previous_user is None:
+        return ex
+    try:
+        raw = await local.chat_json(SYSTEM, previous_user, EXTRACTION_SCHEMA)
+        previous = _finish(raw, settings, previous_user, {})
+    except Exception as exc:
+        log.warning("could not recover follow-up seed from previous user request: %s", exc)
+        return ex
+    if not _has_recommendation_context(previous):
+        return ex
+
+    ex.liked = previous.liked
+    ex.disliked = previous.disliked
+    ex.genres = previous.genres
+    ex.tropes = previous.tropes
+    ex.moods = previous.moods
+    ex = finalize(ex, settings, message)
+    meta["context_carried_from"] = "previous_user_request"
+    log.info("carried recommendation context from the previous user request")
+    return ex
+
+
 async def extract(
     local: OllamaClient,
     remote: OpenRouterClient,
@@ -137,7 +179,9 @@ async def extract(
     meta: dict[str, Any] = {"escalated": False}
     try:
         raw = await local.chat_json(SYSTEM, user, EXTRACTION_SCHEMA)
-        return _finish(raw, settings, message, meta), meta
+        ex = _finish(raw, settings, message, meta)
+        ex = await _carry_forward_seed(local, settings, message, history, ex, meta)
+        return ex, meta
     except Exception as exc:
         meta["local_error"] = f"{type(exc).__name__}: {truncate(str(exc), 300)}"
         extra = ""
@@ -157,7 +201,9 @@ async def extract(
         raise
     meta["remote"] = info
     try:
-        return _finish(raw, settings, message, meta), meta
+        ex = _finish(raw, settings, message, meta)
+        ex = await _carry_forward_seed(local, settings, message, history, ex, meta)
+        return ex, meta
     except ValidationError as exc:
         log.error(
             "OpenRouter extraction output failed validation: %s raw=%s",
